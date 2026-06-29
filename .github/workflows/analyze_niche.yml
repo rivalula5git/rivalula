@@ -1,0 +1,114 @@
+name: YouTube Niche Analysis
+
+on:
+  repository_dispatch:
+    types: [analyze_niche]
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+      GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+      GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+      GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Extract inputs
+        id: inputs
+        run: |
+          echo "niche=${{ github.event.client_payload.niche }}" >> $GITHUB_OUTPUT
+          echo "email=${{ github.event.client_payload.recipient_email }}" >> $GITHUB_OUTPUT
+          echo "chat_id=${{ github.event.client_payload.chat_id }}" >> $GITHUB_OUTPUT
+
+      - name: Notify Telegram — started
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${{ steps.inputs.outputs.chat_id }}" \
+            -d text="⏳ Scraping YouTube for *${{ steps.inputs.outputs.niche }}*... (step 1/4)" \
+            -d parse_mode="Markdown"
+
+      - name: Scrape YouTube
+        id: scrape
+        run: |
+          OUTPUT=$(python tools/scrape_youtube.py "${{ steps.inputs.outputs.niche }}")
+          RAW_PATH=$(echo "$OUTPUT" | tail -n1)
+          echo "raw_path=$RAW_PATH" >> $GITHUB_OUTPUT
+          echo "Scraped → $RAW_PATH"
+
+      - name: Notify Telegram — analyzing
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${{ steps.inputs.outputs.chat_id }}" \
+            -d text="🧠 Analyzing data and generating AI insights... (step 2/4)" \
+            -d parse_mode="Markdown"
+
+      - name: Analyze data + AI insights
+        id: analyze
+        run: |
+          OUTPUT=$(python tools/analyze_data.py "${{ steps.outputs.scrape.raw_path || steps.scrape.outputs.raw_path }}")
+          ANALYSIS_PATH=$(echo "$OUTPUT" | tail -n1)
+          echo "analysis_path=$ANALYSIS_PATH" >> $GITHUB_OUTPUT
+          echo "Analyzed → $ANALYSIS_PATH"
+
+      - name: Notify Telegram — building slides
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${{ steps.inputs.outputs.chat_id }}" \
+            -d text="📊 Building your Profit+ slide deck... (step 3/4)" \
+            -d parse_mode="Markdown"
+
+      - name: Create slide deck
+        id: slides
+        run: |
+          OUTPUT=$(python tools/create_slides.py "${{ steps.analyze.outputs.analysis_path }}")
+          PPTX_PATH=$(echo "$OUTPUT" | tail -n1)
+          echo "pptx_path=$PPTX_PATH" >> $GITHUB_OUTPUT
+          echo "Slides → $PPTX_PATH"
+
+      - name: Notify Telegram — sending email
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${{ steps.inputs.outputs.chat_id }}" \
+            -d text="📧 Sending report to ${{ steps.inputs.outputs.email }}... (step 4/4)" \
+            -d parse_mode="Markdown"
+
+      - name: Send email
+        run: |
+          python tools/send_email.py \
+            "${{ steps.slides.outputs.pptx_path }}" \
+            "${{ steps.inputs.outputs.email }}" \
+            "${{ steps.inputs.outputs.niche }}"
+
+      - name: Notify Telegram — done
+        if: success()
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${{ steps.inputs.outputs.chat_id }}" \
+            -d text="✅ Your Profit+ report for *${{ steps.inputs.outputs.niche }}* has been sent to ${{ steps.inputs.outputs.email }}!" \
+            -d parse_mode="Markdown"
+
+      - name: Notify Telegram — failure
+        if: failure()
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${{ steps.inputs.outputs.chat_id }}" \
+            -d text="❌ Something went wrong generating your report for *${{ steps.inputs.outputs.niche }}*. Check GitHub Actions for details." \
+            -d parse_mode="Markdown"
