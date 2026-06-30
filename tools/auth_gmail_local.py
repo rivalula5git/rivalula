@@ -43,7 +43,7 @@ def main():
         else:
             if not os.path.exists(CREDENTIALS_FILE):
                 print(f"ERROR: {CREDENTIALS_FILE} not found.")
-                print("Download it from Google Cloud Console → APIs & Services → Credentials")
+                print("Download it from Google Cloud Console -> APIs & Services -> Credentials")
                 print("Create an OAuth 2.0 Client ID (Desktop app type), then download the JSON.")
                 return
 

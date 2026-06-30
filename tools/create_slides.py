@@ -34,7 +34,7 @@ LOGO_PATH = "Logo Profit+ (3) .png"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def hex_tuple(rgb: RGBColor):
-    return (rgb.r / 255, rgb.g / 255, rgb.b / 255)
+    return (rgb[0] / 255, rgb[1] / 255, rgb[2] / 255)
 
 BRAND_PALETTE = [hex_tuple(TEAL), hex_tuple(BLUE2), hex_tuple(GRAY),
                  (0.6, 0.8, 0.9), (0.4, 0.6, 0.8)]
@@ -489,5 +489,5 @@ if __name__ == "__main__":
     path = sys.argv[1]
     print(f"Creating slide deck from: {path}")
     out = create_slides(path)
-    print(f"Saved → {out}")
+    print(f"Saved -> {out}")
     print(out)

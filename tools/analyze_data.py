@@ -137,7 +137,7 @@ def generate_ai_insights(niche: str, stats: dict) -> dict:
         }
 
     genai.configure(api_key=api_key)
-    model = genai.GenerativeModel("gemini-2.0-flash")
+    model = genai.GenerativeModel("gemini-2.5-flash")
 
     top_videos_summary = [
         {"title": v["title"], "views": v["views"], "engagement_rate": v["engagement_rate"],
@@ -206,5 +206,5 @@ if __name__ == "__main__":
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2, ensure_ascii=False)
 
-    print(f"Analysis complete → {output_path}")
+    print(f"Analysis complete -> {output_path}")
     print(output_path)
